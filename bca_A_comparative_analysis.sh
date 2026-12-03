@@ -818,7 +818,7 @@ rm -r 7_pyaniplus
 
 ############################################################
 ## Genome-to-Denome Distace Calculator (GGDC) (calculate dDDH)
-#http://ggdc.dsmz.de/
+# http://ggdc.dsmz.de/
 
 ############################################################
 ## 7.3) PPanGGOLiN (Pangenome)
@@ -929,5 +929,5 @@ awk -F'\t' \
 "$anndir"/vfdb/vfdb.tsv \
 > "$anndir"/vfdb/vfdb_header.tsv
 
-# Compress PPanGGLiN directory
+# Compress PPanGGOLiN directory
 zip -r "$pandir".zip "$pandir"
