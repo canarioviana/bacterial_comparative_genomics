@@ -203,8 +203,13 @@ zip -r 2_quast.zip 2_quast 2_quast.tsv
 # Delete the output directory
 rm -r 2_quast
 
+
 ############################################################
-## 2.6) Create list of genomes for downwstream analysis
+## 3) Directory of selected genomes
+############################################################
+
+############################################################
+## 3.1) Create list of genomes for downwstream analysis
 
 # Copy the file 1_assembly_ids.tsv to 3_selected_genomes.tsv
 cp 1_assembly_ids.tsv 3_selected_genomes.tsv
@@ -215,13 +220,8 @@ nano 3_selected_genomes.tsv
 # Press CTRL + O to save the file. Confirm with Enter.
 # Press CTRL + X to exit nano.
 
-
 ############################################################
-## 3) Directory of selected genomes
-############################################################
-
-############################################################
-## 3.1) Create a directory for the selected genomes
+## 3.2) Create a directory for the selected genomes
 
 # Create the directory
 mkdir -p 3_selected_genomes
