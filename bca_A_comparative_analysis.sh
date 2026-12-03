@@ -17,7 +17,7 @@
 ############################################################
 
 ############################################################
-## Input genomes from NCBI GenBank
+## 1.1) Input genomes from NCBI GenBank
 
 # Input file list
 # Create the file 1_assembly_ids.tsv contaning accession numbers and strains names separated by tab, one per line and no column names
@@ -27,7 +27,7 @@
 sed -i 's/\r//' 1_assembly_ids.tsv
 
 ############################################################
-## Assembly files directory
+## 1.2) Assembly files directory
 
 # Create the genomes directory
 mkdir -p 1_genomes
@@ -57,7 +57,7 @@ rm -r genome_data.zip ncbi_dataset README.md md5sum.txt
 parallel --colsep "\t" -a 1_assembly_ids.tsv mv 1_genomes/{1}.fasta 1_genomes/{2}.fasta
 
 ############################################################
-## Private input genomes
+## 1.3) Private input genomes
 
 # Put the private genome assembly files in fasta format the directory 1_genomes
 # The files should have the extension .fsa and no special charactes in the name
@@ -68,7 +68,7 @@ parallel --colsep "\t" -a 1_assembly_ids.tsv mv 1_genomes/{1}.fasta 1_genomes/{2
 ############################################################
 
 ############################################################
-## GTDB-Tk
+## 2.1) GTDB-Tk
 # Requires ~150GB of RAM if the species is not identified by the ANI screening step (v2.72 and database r232)
 # In case you this happens and you do not have enough RAM add manually these parameters
 # to the GTDB-Tk command line:
@@ -128,13 +128,13 @@ rm -r 2_gtdbtk
 
 
 ############################################################
-## TYGS
+## 2.2) TYGS
 # https://tygs.dsmz.de/user_requests/new
 # Send the files from 1_genomes
 
 
 ############################################################
-## CheckM2
+## 2.3) CheckM2
 # Activate Conda environment
 conda activate checkm2
 # Run the program
@@ -154,9 +154,8 @@ zip -r 2_checkm.zip 2_checkm 2_checkm2.tsv
 # Delete the output directory
 rm -r 2_checkm
 
-
 ############################################################
-## GUNC
+## 2.4) GUNC
 # Create an output directory
 mkdir -p 2_gunc 2_gunc_temp
 # Activate Conda environment
@@ -190,7 +189,7 @@ rm -r 2_gunc 2_gunc_temp
 
 
 ############################################################
-## QUAST
+## 2.5) QUAST
 
 # Activate Conda environment
 conda activate quast
@@ -205,7 +204,7 @@ zip -r 2_quast.zip 2_quast 2_quast.tsv
 rm -r 2_quast
 
 ############################################################
-## Create list of genomes for downwstream analysis
+## 2.6) Create list of genomes for downwstream analysis
 
 # Copy the file 1_assembly_ids.tsv to 3_selected_genomes.tsv
 cp 1_assembly_ids.tsv 3_selected_genomes.tsv
@@ -222,7 +221,7 @@ nano 3_selected_genomes.tsv
 ############################################################
 
 ############################################################
-## Create a directory for the selected genomes
+## 3.1) Create a directory for the selected genomes
 
 # Create the directory
 mkdir -p 3_selected_genomes
@@ -240,7 +239,7 @@ rm -r 1_genomes
 ############################################################
 
 # ############################################################
-# ## Prokka
+# ## 4.1A) Prokka
 # # Local annotation.
 
 # # Create directory for genome annotation
@@ -290,7 +289,7 @@ rm -r 1_genomes
 
 
 ############################################################
-## PGAP (In case you do not want to use Prokka)
+## 4.1B) PGAP (In case you do not want to use Prokka)
 # Anotation already available from NCBI Refseq database
 # NCBI selects the best genome assemblies from GenBank for the RefSeq database, so it has fewer genomes
 
@@ -404,7 +403,7 @@ zip -r 4_genome_annotation.zip 4_genome_annotation 4_genome_annotation.tsv
 ############################################################
 
 ############################################################
-## MOB-suite
+## 5.1) MOB-suite
 
 # Create an output directory
 mkdir -p 5_mobsuite
@@ -462,7 +461,7 @@ zip -r 5_mobsuite.zip 5_mobsuite
 # A plasmid classified on the primary cluster AF922 is the chromosome 2.
 
 ############################################################
-## CRISPRcasFinder local (CRISPR/Cas system prediction)
+## 5.2) CRISPRcasFinder local (CRISPR/Cas system prediction)
 
 # Create the output directory
 mkdir 5_crisprcasfinder
@@ -514,7 +513,7 @@ zip -r 5_crisprcasfinder.zip 5_crisprcasfinder
 rm -r 5_crisprcasfinder
 
 ############################################################
-## PHASTEST
+## 5.6) PHASTEST
 
 # Add the contig ID in the header for PHASTEST results page
 for d in 4_genome_annotation/*/; do
@@ -537,7 +536,7 @@ done
 ############################################################
 
 # ############################################################
-# ## Phylogeny outgroup - Prokka annotation
+# ## 6.1A) Phylogeny outgroup - Prokka annotation
 
 # # Create a the tab separated text file "6_assembly_ids_outgroup.tsv", containing the assembly ID and species name, one genome per line.
 # # Send the file to the working directory
@@ -596,7 +595,7 @@ done
 # zip -r 6_phylogeny_outgroup.zip 6_phylogeny_outgroup
 
 ############################################################
-## Phylogeny outgroup - PGAP annotation from RefSeq database
+## 6.1B) Phylogeny outgroup - PGAP annotation from RefSeq database
 
 # Create a the tab separated text file "6_assembly_ids_outgroup.tsv", containing the assembly ID and species name, one genome per line.
 # Send the file to the working directory
@@ -650,7 +649,7 @@ parallel --colsep "\t" -a 6_assembly_ids_outgroup.tsv rename 's/{1}/{2}/' 6_phyl
 zip -r 6_phylogeny_outgroup.zip 6_phylogeny_outgroup
 
 # ############################################################
-# ## Phylogeny using PhyloPhlAn
+# ## 6.2) Phylogeny using PhyloPhlAn
 
 # # Create output directory
 # mkdir -p 6_phylogeny_phylophlan/faa
@@ -680,7 +679,7 @@ zip -r 6_phylogeny_outgroup.zip 6_phylogeny_outgroup
 
 
 ############################################################
-## Phylogeny using OrthoFinder (for small datasets)
+## 6.3) Phylogeny using OrthoFinder (for small datasets)
 
 # Create output directory
 mkdir -p 6_phylogeny_orthofinder
@@ -745,7 +744,7 @@ rm -r 6_phylogeny_orthofinder
 ############################################################
 
 ############################################################
-## Pyani-plus (Calculate ANI)
+## 7.1) Pyani-plus (Calculate ANI)
 
 # Create an output directory
 mkdir -p 7_pyaniplus
@@ -785,7 +784,7 @@ zip -r 7_pyaniplus.zip 7_pyaniplus 7_pyaniplus_identity.png 7_pyaniplus_identity
 rm -r 7_pyaniplus
 
 # ############################################################
-# ## Pyani (Calculate ANI)
+# ## 7.2) Pyani (Calculate ANI)
 
 # # Create an output directory
 # mkdir -p 7_pyani
@@ -822,7 +821,7 @@ rm -r 7_pyaniplus
 #http://ggdc.dsmz.de/
 
 ############################################################
-## PPanGGOLiN (Pangenome)
+## 7.3) PPanGGOLiN (Pangenome)
 
 # Generate list of .gbk input files from PGAP
 find $PWD/4_genome_annotation/ -name '*.gbk' | parallel echo -e "{/.}'\t'{}" > 7_gbk_list_pangenome.tsv
