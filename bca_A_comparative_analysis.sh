@@ -399,11 +399,193 @@ zip -r 4_genome_annotation.zip 4_genome_annotation 4_genome_annotation.tsv
 
 
 ############################################################
-## 5) Mobilome analysis
+## 5) Functional annotation and mobilome analysis
 ############################################################
 
 ############################################################
-## 5.1) MOB-suite
+## 5.1) AMRFinderPlus
+
+# Create an output directory
+mkdir -p 5_amrfinder
+
+# Declare annotation format
+annotation_format=bakta
+
+# Activate Conda environment
+conda activate amrfinder
+# Loop through a list of sample files
+for file in 4_genome_annotation/*/*.faa; do
+    # Extract sample name
+    # Extract file name
+    filename=${file##*/}
+    # Extract sample name
+    sample=${filename%%.faa}
+    
+    # Inform current sample
+    echo "AMRFinderPlus is processing sample: ${sample}"
+
+    # Method 1 - Run AMRFinderPlus using nucleotide and proteins sequences
+    # Run main software
+    amrfinder \
+    --threads $(nproc --ignore=1) \
+    --database /db/amrfinder/latest \
+    --plus \
+    --annotation_format $annotation_format \
+    --nucleotide "4_genome_annotation/${sample}/${sample}.fna" \
+    --protein "4_genome_annotation/${sample}/${sample}.faa"  \
+    --gff "4_genome_annotation/${sample}/${sample}.gff" \
+    --name "${sample}" \
+    --nucleotide_output "5_amrfinder/${sample}_amrfinder.fasta"\
+    --protein_output "5_amrfinder/${sample}_amrfinder.faa"\
+    --output "5_amrfinder/${sample}_amrfinder.tsv"
+
+    # # Method 2 - Run AMRFinderPlus using only proteins sequences
+    # # Run main software
+    # amrfinder \
+    # --threads $(nproc --ignore=1) \
+    # --database /db/amrfinder/latest \
+    # --plus \
+    # --protein "${file}"  \
+    # --name "${sample}" \
+    # --protein_output "5_amrfinder/${sample}_amrfinder.faa"\
+    # --output "5_amrfinder/${sample}_amrfinder.tsv"
+done
+# Deactivate Conda environment
+conda deactivate
+
+# Compress the output directory
+zip -r 5_amrfinder.zip 5_amrfinder
+# Delete the output directory
+rm -r 5_amrfinder
+
+############################################################
+## 5.2) RGI (Antimicrobial resistance prediction)
+
+# Activate Conda environment
+conda activate rgi
+mkdir 5_rgi
+# Create file to save the results table
+echo -e "Genome\tORF_ID\tContig\tStart\tStop\tOrientation\tCut_Off\tPass_Bitscore\tBest_Hit_Bitscore\tBest_Hit_ARO\tBest_Identities\tARO\tModel_type\tSNPs_in_Best_Hit_ARO\tOther_SNPs\tDrug Class\tResistance Mechanism\tAMR Gene Family\tPredicted_DNA\tPredicted_Protein\tCARD_Protein_Sequence\tPercentage Length of Reference Sequence\tID\tModel_ID\tNudged\tNote\tHit_Start\tHit_End\tAntibiotic" > 5_rgi/rgi_all.txt
+# Loop through a list of files
+for file in 4_genome_annotation/*/*.faa; do
+    sample=$(basename ${file} .faa)
+    #Run RGI
+    rgi main -n $(nproc --ignore=1) --clean -t protein -i $file -o 5_rgi/"$sample"
+    sed -i "s/^/$sample\t/" 5_rgi/"$sample".txt #Sample name
+    tail -n +2 5_rgi/"$sample".txt >> 5_rgi/rgi_all.txt #Results
+    echo >> 5_rgi/rgi_all.txt #Empty line
+done
+# Deactivate Conda environment
+conda deactivate
+
+# Copy the summary file to main directory
+cp 5_rgi/rgi_all.txt 5_rgi.tsv
+# Compress the output directory
+zip -r 5_rgi.zip 5_rgi
+# Delete the output directory
+rm -r 5_rgi
+
+############################################################
+## 5.3) VFanalyzer (Virulence gene prediction)
+# http://www.mgc.ac.cn/VFs/
+
+############################################################
+## 5.4) EggNOG-mapper (Gene functional annotation)
+
+# Create the output directory
+mkdir -p 5_eggnog_mapper
+
+# Activate Conda environment
+conda activate eggnog-mapper
+# Loop through a list of files
+for file in 4_genome_annotation/*/*.faa; do
+    prefix=$(basename ${file} .faa)
+    # Run EggNOG-mapper
+    emapper.py --cpu $(nproc --ignore=1) -i $file --output "${prefix}" --output_dir 5_eggnog_mapper
+    # Create an annotation table without comments
+    grep -v '^##' 5_eggnog_mapper/"${prefix}".emapper.annotations > 5_eggnog_mapper/"${prefix}".emapper.annotations.tsv
+done
+# Deactivate Conda environment
+conda deactivate
+
+# Compress the output directory
+zip -r 5_eggnog_mapper.zip 5_eggnog_mapper
+# Delete the output directory
+rm -r 5_eggnog_mapper emappertmp*
+
+############################################################
+## 5.5) COGclassifier (Gene functional annotation)
+
+# Create an output directory
+mkdir 5_cogclassifier
+
+# Activate Conda environment
+conda activate cogclassifier
+# Loop through a list of files
+for file in 4_genome_annotation/*/*.faa; do
+    prefix=$(basename ${file} .faa)
+    # Run COG classifier
+    COGclassifier -t $(nproc --ignore=1) -i $file -o 5_cogclassifier/"${prefix}"
+done
+# Deactivate Conda environment
+conda deactivate
+
+# Compress the output directory
+zip -r 5_cogclassifier.zip 5_cogclassifier
+# Delete the output directory
+rm -r 5_cogclassifier
+
+############################################################
+## 5.6) Blastkoala (Gene functional annotation)
+
+# https://www.kegg.jp/blastkoala/
+
+############################################################
+## 5.7) dbCAN 
+
+# Create an output directory
+mkdir -p 5_dbcan
+
+# Activate Conda environment
+conda activate dbcan
+# Loop through a list of sample files
+for file in 4_genome_annotation/*/*.faa; do
+    # Extract sample name
+    # Extract file name
+    filename=${file##*/}
+    # Extract sample name
+    sample=${filename%%.faa}
+
+    # Create output directory
+    mkdir -p "5_dbcan/${sample}_dbcan"
+
+    # Run main software
+    run_dbcan CAZyme_annotation \
+    --threads $(nproc --ignore=1) \
+    --db_dir /db/dbcan \
+    --mode protein \
+    --input_raw_data $file \
+    --output_dir "5_dbcan/${sample}_dbcan"
+
+    # Rename output files
+    for outputfile in 5_dbcan/${sample}_dbcan/*; do
+            outputfilename=${outputfile##*/}
+        mv ${outputfile} "5_dbcan/${sample}_dbcan/${sample}_${outputfilename}"
+    done
+done
+# Deactivate Conda environment
+conda deactivate
+
+# Compress directory
+echo "Compressing output directory"
+tar -c --use-compress-program=pigz -f 5_dbcan.tar.gz 5_dbcan
+# Create checksum file
+md5sum 5_dbcan.tar.gz > 5_dbcan.tar.gz.md5
+# Delete the output directory
+rm -r 5_dbcan
+
+############################################################
+## 5.8) MOB-suite
 
 # Create an output directory
 mkdir -p 5_mobsuite
@@ -461,7 +643,7 @@ zip -r 5_mobsuite.zip 5_mobsuite
 # A plasmid classified on the primary cluster AF922 is the chromosome 2.
 
 ############################################################
-## 5.2) CRISPRcasFinder local (CRISPR/Cas system prediction)
+## 5.9) CRISPRcasFinder local (CRISPR/Cas system prediction)
 
 # Create the output directory
 mkdir 5_crisprcasfinder
@@ -513,7 +695,7 @@ zip -r 5_crisprcasfinder.zip 5_crisprcasfinder
 rm -r 5_crisprcasfinder
 
 ############################################################
-## 5.6) PHASTEST
+## 5.10) PHASTEST
 
 # Add the contig ID in the header for PHASTEST results page
 for d in 4_genome_annotation/*/; do
