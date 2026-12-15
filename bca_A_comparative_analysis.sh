@@ -847,6 +847,8 @@ ppanggolin write_pangenome -p 7_ppanggolin/pangenome.h5 --stats -o 7_ppanggolin/
 ppanggolin fasta -p 7_ppanggolin/pangenome.h5 -o 7_ppanggolin/ -f --gene_families all
 # Fasta - Protein
 ppanggolin fasta -p 7_ppanggolin/pangenome.h5 -o 7_ppanggolin/ -f --prot_families all
+# Remove stop codons ('*') in place
+sed -i '/^>/! s/\*//g' 7_ppanggolin/all_protein_families.faa
 
 # Pangenome annotation - Directory
 pandir=7_ppanggolin
