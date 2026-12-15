@@ -60,7 +60,7 @@ parallel --colsep "\t" -a 1_assembly_ids.tsv mv 1_genomes/{1}.fasta 1_genomes/{2
 ## 1.3) Private input genomes
 
 # Put the private genome assembly files in fasta format the directory 1_genomes
-# The files should have the extension .fsa and no special charactes in the name
+# The files should have the extension .fna and no special charactes in the name
 
 
 ############################################################
@@ -282,7 +282,7 @@ rm -r 1_genomes
 # done
 
 # # If you already had a genome annotated using Prokka, put the annotation directory inside 4_genome_annotation
-# # The annotation directory must have the same prefix as the annotation files. For example: 4_genome_annotation/samplename/samplename.fsa  
+# # The annotation directory must have the same prefix as the annotation files. For example: 4_genome_annotation/samplename/samplename.fna  
 
 # # Compress the output directory
 # zip -r 4_genome_annotation.zip 4_genome_annotation
@@ -334,7 +334,7 @@ while IFS=$'\t' read -r accession name others; do
 
     # Genomic FASTA
     mv "$input_dir/${accession}"_*_genomic.fna \
-       "4_genome_annotation/$name/$name.fsa"
+       "4_genome_annotation/$name/$name.fna"
 
 done < <(tr -d '\r' < 3_selected_genomes.tsv | awk '1')
 
@@ -342,7 +342,7 @@ done < <(tr -d '\r' < 3_selected_genomes.tsv | awk '1')
 rm -r genome_data.zip ncbi_dataset README.md md5sum.txt
 
 # If you already had a genome annotated using PGAP, put the annotation directory inside 4_genome_annotation
-# The annotation directory must have the same prefix as the annotation files. For example: 4_genome_annotation/samplename/samplename.fsa  
+# The annotation directory must have the same prefix as the annotation files. For example: 4_genome_annotation/samplename/samplename.fna  
 
 # Summarize annotation statistics from GBK structured comments into a TSV
 # Args: $1 = input dir (default 4_genome_annotation), $2 = output TSV
@@ -411,10 +411,10 @@ mkdir -p 5_mobsuite
 # Activate Conda environment
 conda activate mob_suite
 # Loop through a list of files
-for file in 4_genome_annotation/*/*.fsa; do
+for file in 4_genome_annotation/*/*.fna; do
     # Extract sample name (PGAP annotation)
-    sample=$(basename "$file" .fsa)
-    # Run the program (sample_id avoids "36F.fsa:" prefixes in the reports)
+    sample=$(basename "$file" .fna)
+    # Run the program (sample_id avoids "36F.fna:" prefixes in the reports)
     mob_recon -n $(nproc --ignore=1) \
     --sample_id "$sample" \
     --infile "$file" \
@@ -475,8 +475,8 @@ conda activate crisprcasfinder
 # Install dependencies
 macsydata install -u CASFinder==3.1.0 # You only have to run this command the first time you use this software
 # Loop through a list of files
-for file in ../4_genome_annotation/*/*.fsa; do
-    prefix=$(basename ${file} .fsa)
+for file in ../4_genome_annotation/*/*.fna; do
+    prefix=$(basename ${file} .fna)
     # Run CRISPR-CasFinder
     perl CRISPRCasFinder.pl -cas -html -in $file -out "${prefix}"
 done
@@ -631,7 +631,7 @@ for sample in *; do
     mv cds_from_genomic.fna "$sample".ffn
     mv genomic.gbff "$sample".gbk
     mv genomic.gff "$sample".gff
-    rename 's/(.*?_.*?)_.*/$1.fsa/' *.fna
+    rename 's/(.*?_.*?)_.*/$1.fna/' *.fna
     cd ..
     fi
 done
@@ -753,8 +753,8 @@ mkdir -p 7_pyaniplus
 cd 7_pyaniplus
 
 # Create soft links for the genomes
-ln -s ../4_genome_annotation/*/*.fsa .
-rename s/fsa$/fasta/ *.fsa
+ln -s ../4_genome_annotation/*/*.fna .
+rename s/fna$/fasta/ *.fna
 
 # Activate Conda environment
 conda activate pyani-plus
@@ -793,8 +793,8 @@ rm -r 7_pyaniplus
 # cd 7_pyani
 
 # # Create soft links for the genomes
-# ln -s ../4_genome_annotation/*/*.fsa .
-# rename s/fsa$/fasta/ *.fsa
+# ln -s ../4_genome_annotation/*/*.fna .
+# rename s/fna$/fasta/ *.fna
 
 # # Activate Conda environment
 # conda activate pyani
