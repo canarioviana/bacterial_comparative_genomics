@@ -409,7 +409,8 @@ zip -r 4_genome_annotation.zip 4_genome_annotation 4_genome_annotation.tsv
 mkdir -p 5_amrfinder
 
 # Declare annotation format
-annotation_format=bakta
+# annotation_format=prokka
+annotation_format=pgap
 
 # Activate Conda environment
 conda activate amrfinder
