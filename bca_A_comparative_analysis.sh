@@ -707,7 +707,7 @@ cd ..
 # Copy the summary file to main directory
 cp 5_crisprcasfinder/CRISPR-Cas_summary_all.tsv 5_crisprcasfinder_summary.tsv
 # Compress the output directory
-zip -r 5_crisprcasfinder.zip 5_crisprcasfinder
+zip -r 5_crisprcasfinder.zip 5_crisprcasfinder 5_crisprcasfinder_summary.tsv
 # Delete the output directory
 rm -r 5_crisprcasfinder
 
