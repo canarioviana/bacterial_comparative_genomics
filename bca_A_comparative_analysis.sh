@@ -659,32 +659,48 @@ conda activate crisprcasfinder
 macsydata install -u CASFinder==3.1.0 # You only have to run this command the first time you use this software
 # Loop through a list of files
 for file in ../4_genome_annotation/*/*.fna; do
-    prefix=$(basename ${file} .fna)
+    prefix=$(basename "$file" .fna)
     # Run CRISPR-CasFinder
-    perl CRISPRCasFinder.pl -cas -html -in $file -out "${prefix}"
+    perl CRISPRCasFinder.pl -cas -html -in "$file" -out "$prefix"
 done
 # Deactivate Conda environment
 conda deactivate
 
 # Remove the CRISPRCasFinder files from the current directory
 rm -r CasFinder-2.0.3 ccf.environment.yml COPYING COPYRIGHT CRISPRCasFinder* crispr-cas_logo.png *.sh *.txt install_test README.md sel392v2.so singularity supplementary_files supplementary_tools
-# Concatenate CRISPR-CasFinder summaries
+
+# Concatenate CRISPR-CasFinder summaries: single header, sample name as first column
 > CRISPR-Cas_summary_all.tsv
+header_written=0
 for directory in */; do
-    sample=$(basename $directory /)
-    echo -e $sample >> CRISPR-Cas_summary_all.tsv
-    cat "$sample"/TSV/CRISPR-Cas_summary.tsv >> CRISPR-Cas_summary_all.tsv
-    echo -e "\n" >> CRISPR-Cas_summary_all.tsv
+    sample=$(basename "$directory")
+    summary="${directory}TSV/CRISPR-Cas_summary.tsv"
+    # Skip directories without a CRISPR-CasFinder summary
+    [ -f "$summary" ] || continue
+    awk -F'\t' -v OFS='\t' -v sample="$sample" -v write_header="$header_written" '
+        # Skip empty lines
+        /^[[:space:]]*$/ {next}
+        # Header: expand the evidence-level column into four columns and keep it only once
+        NR==1 {
+            sub(/Evidence-levels/, "Nb_arrays_evidence-level_1\tNb_arrays_evidence-level_2\tNb_arrays_evidence-level_3\tNb_arrays_evidence-level_4")
+            if (write_header == 0) print "Sample", $0
+            next
+        }
+        {
+            # Split "Nb_arrays_evidence-level_1=X,Nb_arrays_evidence-level_2=Y,..." into columns
+            gsub(/,Nb/, "\tNb")
+            gsub(/Nb_arrays_evidence-level_[0-9]=/, "")
+            gsub(/,\t/, "\t")
+            print sample, $0
+        }
+    ' "$summary" >> CRISPR-Cas_summary_all.tsv
+    header_written=1
 done
 
-# Edit the summary file header
-sed -i 's/Evidence-levels/Nb_arrays_evidence-level_1\tNb_arrays_evidence-level_2\tNb_arrays_evidence-level_3\tNb_arrays_evidence-level_4/g' CRISPR-Cas_summary_all.tsv
-# Separate into columns
-sed -i 's/,Nb/\tNb/g' CRISPR-Cas_summary_all.tsv
-# Remove the prefix
-sed -i 's/Nb_arrays_evidence-level_.=//g' CRISPR-Cas_summary_all.tsv
-# Remove commas
-sed -i 's/,\t/\t/g' CRISPR-Cas_summary_all.tsv
+# Normalize the number of columns to the header and drop trailing ", " in the last column
+awk -F'\t' -v OFS='\t' 'NR==1 {n=NF} {$1=$1; NF=n; sub(/, *$/, "", $NF); print}' \
+    CRISPR-Cas_summary_all.tsv > tmp.tsv && mv tmp.tsv CRISPR-Cas_summary_all.tsv
+
 # Leave the directory
 cd ..
 
