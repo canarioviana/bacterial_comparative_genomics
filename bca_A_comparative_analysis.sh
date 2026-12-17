@@ -464,27 +464,28 @@ rm -r 5_amrfinder
 
 # Activate Conda environment
 conda activate rgi
-mkdir 5_rgi
-# Create file to save the results table
-echo -e "Genome\tORF_ID\tContig\tStart\tStop\tOrientation\tCut_Off\tPass_Bitscore\tBest_Hit_Bitscore\tBest_Hit_ARO\tBest_Identities\tARO\tModel_type\tSNPs_in_Best_Hit_ARO\tOther_SNPs\tDrug Class\tResistance Mechanism\tAMR Gene Family\tPredicted_DNA\tPredicted_Protein\tCARD_Protein_Sequence\tPercentage Length of Reference Sequence\tID\tModel_ID\tNudged\tNote\tHit_Start\tHit_End\tAntibiotic" > 5_rgi/rgi_all.txt
-# Loop through a list of files
+mkdir -p 5_rgi
+rm -f 5_rgi_all.tsv  # start a fresh summary table
+shopt -s nullglob
 for file in 4_genome_annotation/*/*.faa; do
-    sample=$(basename ${file} .faa)
-    #Run RGI
-    rgi main -n $(nproc --ignore=1) --clean -t protein -i $file -o 5_rgi/"$sample"
-    sed -i "s/^/$sample\t/" 5_rgi/"$sample".txt #Sample name
-    tail -n +2 5_rgi/"$sample".txt >> 5_rgi/rgi_all.txt #Results
-    echo >> 5_rgi/rgi_all.txt #Empty line
+    # Skip Bakta's hypothetical-only proteome, if present
+    [[ "$file" == *.hypotheticals.faa ]] && continue
+    sample=$(basename "$file" .faa)
+    # Run RGI
+    rgi main -n "$(nproc --ignore=1)" --clean -t protein -i "$file" -o "5_rgi/${sample}"
+    # Write header once, taken from RGI's own output
+    if [[ ! -s 5_rgi_all.tsv ]]; then
+        head -n 1 "5_rgi/${sample}.txt" | sed 's/^/Genome\t/' > 5_rgi_all.tsv
+    fi
+    # Append results with genome name
+    tail -n +2 "5_rgi/${sample}.txt" | sed "s/^/${sample}\t/" >> 5_rgi_all.tsv
 done
+shopt -u nullglob
 # Deactivate Conda environment
 conda deactivate
 
-# Copy the summary file to main directory
-cp 5_rgi/rgi_all.txt 5_rgi.tsv
-# Compress the output directory
-zip -r 5_rgi.zip 5_rgi
-# Delete the output directory
-rm -r 5_rgi
+# Compress the output directory and delete it only if compression succeeded
+zip -r 5_rgi.zip 5_rgi && rm -r 5_rgi
 
 ############################################################
 ## 5.3) VFanalyzer (Virulence gene prediction)
@@ -1158,8 +1159,8 @@ amrfinder \
     --output "$anndir"/amrfinder/amrfinder.tsv
 conda deactivate
 
-# Pangenome annotation - RGI
-mkdir -p "$anndir"/rgi
+# Pangenome annotation - 
+mkdir -p "$anndir"/
 conda activate rgi
 rgi main \
     -n $(nproc --ignore=1) \
