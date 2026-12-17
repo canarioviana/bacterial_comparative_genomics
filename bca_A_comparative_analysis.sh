@@ -644,6 +644,66 @@ zip -r 5_mobsuite.zip 5_mobsuite
 # A plasmid classified on the primary cluster AF922 is the chromosome 2.
 
 ############################################################
+## 5.5) ISEScan (Insertion sequence prediction)
+# https://github.com/xiezhq/ISEScan
+
+# Create the output directory
+mkdir -p 5_isescan
+
+# Activate Conda environment
+conda activate isescan
+# Loop through a list of files
+for file in 4_genome_annotation/*/*.fna; do
+    prefix=$(basename ${file} .fna)
+    # Run ISEScan
+    isescan.py --seqfile ${file} --output 5_isescan/"${prefix}" --nthread $(nproc --ignore=1)
+done
+# Deactivate Conda environment
+conda deactivate
+
+# Merge all per-genome tables into one, adding a genome column
+first=1
+for tsv in $(find 5_isescan -name "*.fna.tsv" | sort); do
+    prefix=$(basename ${tsv} .fna.tsv)
+    if [ ${first} -eq 1 ]; then
+        # Write the header only once
+        head -n 1 ${tsv} | sed 's/^/genome\t/' > 5_isescan_results.tsv
+        first=0
+    fi
+    # Append data rows with the genome name
+    tail -n +2 ${tsv} | sed "s/^/${prefix}\t/" >> 5_isescan_results.tsv
+done
+
+# Genome-level totals (one row per genome)
+printf "genome\tnIS\tbps4IS\tdnaLen\tpctGenome\n" > 5_isescan_totals.tsv
+# Per-family counts (long format, summed across contigs)
+printf "genome\tfamily\tnIS\tbps4IS\n" > 5_isescan_families.tsv
+
+for sum in $(find 5_isescan -name "*.fna.sum" | sort); do
+    prefix=$(basename ${sum} .fna.sum)
+    # Totals: take the 'total' row and recompute the percentage
+    awk -v g="${prefix}" '$2=="total" {printf "%s\t%s\t%s\t%s\t%.2f\n", g, $3, $5, $6, 100*$5/$6}' \
+        ${sum} >> 5_isescan_totals.tsv
+    # Families: skip header and 'total', sum rows across contigs
+    awk -v g="${prefix}" '$0 !~ /^#/ && NF>=6 && $2!="total" {n[$2]+=$3; b[$2]+=$5} \
+        END {for (f in n) print g"\t"f"\t"n[f]"\t"b[f]}' ${sum} | sort >> 5_isescan_families.tsv
+done
+
+# Report genomes with no IS detected (no .sum produced)
+for file in 4_genome_annotation/*/*.fna; do
+    prefix=$(basename ${file} .fna)
+    # Compare the first field exactly, without relying on a literal tab
+    if ! awk -v p="${prefix}" -F'\t' '$1==p {f=1} END {exit !f}' 5_isescan_totals.tsv; then
+        printf "%s\t0\t0\tNA\t0.00\n" "${prefix}" >> 5_isescan_totals.tsv
+    fi
+done
+
+# Compress the output directory
+zip -r 5_isescan.zip 5_isescan 5_isescan_results.tsv 5_isescan_families.tsv 5_isescan_totals.tsv
+# Delete the output directory
+rm -r 5_isescan
+
+############################################################
 ## 5.9) CRISPRcasFinder local (CRISPR/Cas system prediction)
 
 # Create the output directory
