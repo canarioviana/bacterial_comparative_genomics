@@ -454,8 +454,18 @@ done
 # Deactivate Conda environment
 conda deactivate
 
+# Concatenate results
+out=5_amrfinder.tsv
+: > "$out"
+for f in 5_amrfinder/*.tsv; do
+    if [ ! -s "$out" ]; then
+        head -n 1 "$f" > "$out"
+    fi
+    tail -n +2 "$f" >> "$out"
+done
+
 # Compress the output directory
-zip -r 5_amrfinder.zip 5_amrfinder
+zip -r 5_amrfinder.zip 5_amrfinder 5_amrfinder.tsv
 # Delete the output directory
 rm -r 5_amrfinder
 
