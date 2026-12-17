@@ -485,7 +485,7 @@ shopt -u nullglob
 conda deactivate
 
 # Compress the output directory and delete it only if compression succeeded
-zip -r 5_rgi.zip 5_rgi && rm -r 5_rgi
+zip -r 5_rgi.zip 5_rgi 5_rgi_all.tsv && rm -r 5_rgi
 
 ############################################################
 ## 5.3) VFanalyzer (Virulence gene prediction)
