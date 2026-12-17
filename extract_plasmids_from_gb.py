@@ -5,7 +5,7 @@ A record is kept when it carries a /plasmid qualifier in its source
 feature. Output is written to <outdir>/<sample>_<plasmid>.gbk, where
 <sample> comes from the input file name.
 
-Usage: gb_extract_plasmids.py file.gbk [file2.gbk ...] [-o OUTDIR]
+Usage: extract_plasmids_from_gb.py file.gbk [file2.gbk ...] [-o OUTDIR]
 """
 
 import argparse
