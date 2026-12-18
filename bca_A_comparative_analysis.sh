@@ -503,7 +503,7 @@ conda deactivate
 # Concatenate results
 # RGI already writes the sample name as the first column, so only the
 # header of that column is renamed
-out=5_rgi_all.tsv
+out=5_rgi.tsv
 : > "$out"
 for f in 5_rgi/*.txt; do
     if [ ! -s "$out" ]; then
@@ -513,7 +513,7 @@ for f in 5_rgi/*.txt; do
 done
 
 # Compress the output directory
-zip -r 5_rgi.zip 5_rgi 5_rgi_all.tsv
+zip -r 5_rgi.zip 5_rgi "$out"
 # Delete the output directory
 rm -r 5_rgi
 
