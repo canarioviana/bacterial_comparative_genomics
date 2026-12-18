@@ -13,6 +13,16 @@ Columns are the non-redundant values of Best_Hit_ARO. Absent gene = empty cell.
 If a genome hits the same ARO more than once, the identity cell keeps the
 highest value and the protein cell keeps every ORF_ID, joined by ';'.
 
+Four annotation rows are appended at the bottom of each matrix:
+
+    AMR Gene Family      value of 'AMR Gene Family' for that gene
+    Drug Class           value of 'Drug Class' for that gene
+    Resistance Mechanism value of 'Resistance Mechanism' for that gene
+    Genomes with hit     number of genomes with a non-empty cell in that column
+
+If a gene carries more than one distinct annotation across genomes, the values
+are joined by ' | ', because 'Drug Class' already uses ';' internally.
+
 ORF_ID handling: the description after the first whitespace is dropped, then
 NCBI/BLAST database prefixes are skipped, so
 
@@ -32,6 +42,13 @@ import re
 import sys
 
 REQUIRED = ("Best_Hit_ARO", "Best_Identities", "ORF_ID")
+
+# Annotation rows appended at the bottom of each matrix, in this order.
+ANNOTATION_COLUMNS = ("AMR Gene Family", "Drug Class", "Resistance Mechanism")
+COUNT_LABEL = "Genomes with hit"
+
+# 'Drug Class' already uses ';', so distinct values are joined by something else.
+JOIN = " | "
 
 # NCBI/BLAST deflines put the accession after a database prefix.
 DB_PREFIXES = {"lcl", "gnl", "ref", "gb", "emb", "dbj", "sp", "tr",
@@ -83,13 +100,18 @@ def sample_name(path, strip_suffix=""):
     return name
 
 
-def read_table(path):
-    """Yield (aro, identity, orf_id) from one RGI table, skipping blank rows."""
+def read_table(path, annotation_columns):
+    """Yield (aro, identity, orf_id, annotation) from one RGI table.
+
+    'annotation' maps each requested column to its value on that row. Blank
+    rows are skipped.
+    """
     with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh, delimiter="\t")
         if reader.fieldnames is None:
             return
-        missing = [c for c in REQUIRED if c not in reader.fieldnames]
+        wanted = REQUIRED + tuple(annotation_columns)
+        missing = [c for c in wanted if c not in reader.fieldnames]
         if missing:
             sys.exit(f"{path}: missing column(s): {', '.join(missing)}")
         for row in reader:
@@ -98,15 +120,25 @@ def read_table(path):
                 continue  # blank separator line
             yield (aro,
                    (row.get("Best_Identities") or "").strip(),
-                   (row.get("ORF_ID") or "").strip())
+                   (row.get("ORF_ID") or "").strip(),
+                   {c: (row.get(c) or "").strip() for c in annotation_columns})
 
 
-def write_matrix(path, genomes, genes, cells, na):
+def write_matrix(path, genomes, genes, cells, na, annotation, annotation_columns,
+                 count_label):
+    """Write the matrix, then the annotation rows and the per-gene genome count."""
+    counts = [sum(1 for g in genomes if cells[g].get(gene, na) not in ("", na))
+              for gene in genes]
+
     with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh, delimiter="\t", lineterminator="\n")
         w.writerow(["Genome"] + genes)
         for g in genomes:
             w.writerow([g] + [cells[g].get(gene, na) for gene in genes])
+        for column in annotation_columns:
+            w.writerow([column] + [JOIN.join(annotation.get(gene, {}).get(column, []))
+                                   for gene in genes])
+        w.writerow([count_label] + [str(n) for n in counts])
 
 
 def main():
@@ -119,13 +151,21 @@ def main():
     ap.add_argument("--identity-out", default="5_rgi_identity.tsv")
     ap.add_argument("--proteins-out", default="5_rgi_proteins.tsv")
     ap.add_argument("--na-value", default="",
-                    help="text written for an absent gene (default: empty cell)")
+                    help="text written for an absent gene (default: empty cell); "
+                         "it is not counted as a hit")
     ap.add_argument("--orf-full", action="store_true",
                     help="write ORF_ID verbatim, with description and prefixes")
     ap.add_argument("--keep-db-prefix", action="store_true",
                     help="cut at the first space or '|' only, without skipping prefixes")
     ap.add_argument("--sort-genes", choices=("name", "prevalence"), default="name",
                     help="column order (default: name)")
+    ap.add_argument("--annotation-columns", nargs="*", metavar="NAME",
+                    default=list(ANNOTATION_COLUMNS),
+                    help="RGI columns appended as rows, in order "
+                         f"(default: {', '.join(ANNOTATION_COLUMNS)}); "
+                         "pass none to append only the count row")
+    ap.add_argument("--count-label", default=COUNT_LABEL,
+                    help=f"label of the count row (default: {COUNT_LABEL})")
     args = ap.parse_args()
 
     # With no arguments, take the project layout: 5_rgi/<sample>.tsv
@@ -137,8 +177,11 @@ def main():
         sys.exit("No input files: pass them as arguments, or run this from the "
                  "directory that holds 5_rgi/.")
 
+    annotation_columns = tuple(args.annotation_columns)
+
     identity = {}   # genome -> gene -> best identity (float, for comparison)
     proteins = {}   # genome -> gene -> list of ORF_IDs
+    annotation = {}  # gene -> column -> list of distinct values
     genomes = []
     genes = set()
     rewrites = {}   # original -> result, for reporting
@@ -151,8 +194,15 @@ def main():
         identity[genome] = {}
         proteins[genome] = {}
 
-        for aro, ident, orf in read_table(path):
+        for aro, ident, orf, row_annotation in read_table(path, annotation_columns):
             genes.add(aro)
+
+            # Annotation: collect the distinct values seen across all genomes.
+            entry = annotation.setdefault(aro, {c: [] for c in annotation_columns})
+            for column in annotation_columns:
+                value = row_annotation[column]
+                if value and value not in entry[column]:
+                    entry[column].append(value)
 
             # Identity: keep the highest value if the ARO is hit more than once.
             try:
@@ -194,8 +244,10 @@ def main():
     prot_cells = {g: {k: ";".join(v) for k, v in proteins[g].items()}
                   for g in genome_list}
 
-    write_matrix(args.identity_out, genome_list, gene_list, ident_cells, args.na_value)
-    write_matrix(args.proteins_out, genome_list, gene_list, prot_cells, args.na_value)
+    write_matrix(args.identity_out, genome_list, gene_list, ident_cells,
+                 args.na_value, annotation, annotation_columns, args.count_label)
+    write_matrix(args.proteins_out, genome_list, gene_list, prot_cells,
+                 args.na_value, annotation, annotation_columns, args.count_label)
 
     print(f"{len(genome_list)} genomes x {len(gene_list)} genes", file=sys.stderr)
     print(f"wrote {args.identity_out} and {args.proteins_out}", file=sys.stderr)
@@ -210,6 +262,14 @@ def main():
             if len(v) > 1:
                 print(f"note: {g} has {len(v)} hits to '{k}' ({';'.join(v)})",
                       file=sys.stderr)
+
+    # Report genes whose annotation is not the same across all genomes
+    for gene in gene_list:
+        for column in annotation_columns:
+            values = annotation.get(gene, {}).get(column, [])
+            if len(values) > 1:
+                print(f"note: '{gene}' has {len(values)} distinct values for "
+                      f"{column}: {JOIN.join(values)}", file=sys.stderr)
 
 
 if __name__ == "__main__":
