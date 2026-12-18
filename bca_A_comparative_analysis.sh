@@ -472,7 +472,7 @@ rm -r 5_amrfinder
 ############################################################
 ## 5.2) RGI (CARD)
 
-# Create an output directory
+# Create the output directory
 mkdir -p 5_rgi
 
 # Activate Conda environment
@@ -495,24 +495,21 @@ for file in 4_genome_annotation/*/*.faa; do
         --clean \
         -t protein \
         -i "${file}" \
-        -o "5_rgi/${sample}_rgi"
+        -o "5_rgi/${sample}"
 done
 # Deactivate Conda environment
 conda deactivate
 
 # Concatenate results
-# RGI has no --name option, so the sample name is added as a first column
+# RGI already writes the sample name as the first column, so only the
+# header of that column is renamed
 out=5_rgi_all.tsv
 : > "$out"
 for f in 5_rgi/*.txt; do
-    # Extract file name
-    filename=${f##*/}
-    # Extract sample name
-    sample=${filename%%_rgi.txt}
     if [ ! -s "$out" ]; then
-        head -n 1 "$f" | sed 's/^/Name\t/' > "$out"
+        head -n 1 "$f" | awk 'BEGIN{FS=OFS="\t"}{$1="Name"; print}' > "$out"
     fi
-    tail -n +2 "$f" | sed "s/^/${sample}\t/" >> "$out"
+    tail -n +2 "$f" >> "$out"
 done
 
 # Compress the output directory
