@@ -470,32 +470,55 @@ zip -r 5_amrfinder.zip 5_amrfinder 5_amrfinder.tsv
 rm -r 5_amrfinder
 
 ############################################################
-## 5.2) RGI (Antimicrobial resistance prediction)
+## 5.2) RGI (CARD)
+
+# Create an output directory
+mkdir -p 5_rgi
 
 # Activate Conda environment
 conda activate rgi
-mkdir -p 5_rgi
-rm -f 5_rgi_all.tsv  # start a fresh summary table
-shopt -s nullglob
+# Loop through a list of sample files
 for file in 4_genome_annotation/*/*.faa; do
     # Skip Bakta's hypothetical-only proteome, if present
     [[ "$file" == *.hypotheticals.faa ]] && continue
-    sample=$(basename "$file" .faa)
-    # Run RGI
-    rgi main -n "$(nproc --ignore=1)" --clean -t protein -i "$file" -o "5_rgi/${sample}"
-    # Write header once, taken from RGI's own output
-    if [[ ! -s 5_rgi_all.tsv ]]; then
-        head -n 1 "5_rgi/${sample}.txt" | sed 's/^/Genome\t/' > 5_rgi_all.tsv
-    fi
-    # Append results with genome name
-    tail -n +2 "5_rgi/${sample}.txt" | sed "s/^/${sample}\t/" >> 5_rgi_all.tsv
+    # Extract file name
+    filename=${file##*/}
+    # Extract sample name
+    sample=${filename%%.faa}
+
+    # Inform current sample
+    echo "RGI is processing sample: ${sample}"
+
+    # Run main software
+    rgi main \
+        -n $(nproc --ignore=1) \
+        --clean \
+        -t protein \
+        -i "${file}" \
+        -o "5_rgi/${sample}_rgi"
 done
-shopt -u nullglob
 # Deactivate Conda environment
 conda deactivate
 
-# Compress the output directory and delete it only if compression succeeded
-zip -r 5_rgi.zip 5_rgi 5_rgi_all.tsv && rm -r 5_rgi
+# Concatenate results
+# RGI has no --name option, so the sample name is added as a first column
+out=5_rgi_all.tsv
+: > "$out"
+for f in 5_rgi/*.txt; do
+    # Extract file name
+    filename=${f##*/}
+    # Extract sample name
+    sample=${filename%%_rgi.txt}
+    if [ ! -s "$out" ]; then
+        head -n 1 "$f" | sed 's/^/Name\t/' > "$out"
+    fi
+    tail -n +2 "$f" | sed "s/^/${sample}\t/" >> "$out"
+done
+
+# Compress the output directory
+zip -r 5_rgi.zip 5_rgi 5_rgi_all.tsv
+# Delete the output directory
+rm -r 5_rgi
 
 ############################################################
 ## 5.3) VFanalyzer (Virulence gene prediction)
