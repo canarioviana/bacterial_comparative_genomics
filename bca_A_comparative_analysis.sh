@@ -464,10 +464,11 @@ for f in 5_amrfinder/*.tsv; do
     tail -n +2 "$f" >> "$out"
 done
 
-# Compress the output directory
-zip -r 5_amrfinder.zip 5_amrfinder 5_amrfinder.tsv
-# Delete the output directory
-rm -r 5_amrfinder
+# Generate annotated matrix
+python3 amrfinder_to_matrix.py 5_amrfinder/*.tsv
+
+# Compress and delete the output directory
+zip -r 5_amrfinder.zip 5_amrfinder 5_amrfinder*.tsv && rm -r 5_amrfinder
 
 ############################################################
 ## 5.2) RGI (CARD)
@@ -512,7 +513,7 @@ for f in 5_rgi/*.txt; do
     tail -n +2 "$f" >> "$out"
 done
 
-# Geretate annotated matrix
+# Generate annotated matrix
 python3 rgi_to_matrix.py  5_rgi/*.txt
 
 # Compress and delete the output directory
