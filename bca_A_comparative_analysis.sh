@@ -503,7 +503,7 @@ conda deactivate
 # Concatenate results
 # RGI already writes the sample name as the first column, so only the
 # header of that column is renamed
-out=5_rgi_all.tsv
+out=5_rgi.tsv
 : > "$out"
 for f in 5_rgi/*.txt; do
     if [ ! -s "$out" ]; then
@@ -516,7 +516,7 @@ done
 python3 rgi_to_matrix.py  5_rgi/*.txt
 
 # Compress and delete the output directory
-zip -r 5_rgi.zip 5_rgi 5_rgi_*.tsv && rm -r 5_rgi
+zip -r 5_rgi.zip 5_rgi 5_rgi*.tsv && rm -r 5_rgi
 
 ############################################################
 ## 5.3) VFanalyzer (Virulence gene prediction)
