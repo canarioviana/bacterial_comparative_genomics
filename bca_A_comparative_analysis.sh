@@ -1135,10 +1135,14 @@ ppanggolin info -p 7_ppanggolin/pangenome.h5 --parameters > 7_ppanggolin/paramet
 ppanggolin info -p 7_ppanggolin/pangenome.h5 --status > 7_ppanggolin/status.txt
 # Stats
 ppanggolin write_pangenome -p 7_ppanggolin/pangenome.h5 --stats -o 7_ppanggolin/stats
-# Fasta - Nucleotide
-ppanggolin fasta -p 7_ppanggolin/pangenome.h5 -o 7_ppanggolin/ -f --gene_families all
-# Fasta - Protein
-ppanggolin fasta -p 7_ppanggolin/pangenome.h5 -o 7_ppanggolin/ -f --prot_families all
+# Fasta - All nucleotide sequences
+ppanggolin fasta -p 7_ppanggolin/pangenome.h5 -o 7_ppanggolin/ --genes all -f
+# Fasta - Representative nucleotide sequences
+ppanggolin fasta -p 7_ppanggolin/pangenome.h5 -o 7_ppanggolin/ --gene_families all -f
+# Fasta - All protein sequences
+ppanggolin fasta -p 7_ppanggolin/pangenome.h5 -o 7_ppanggolin/ --proteins all -f
+# Fasta - Representative protein sequences
+ppanggolin fasta -p 7_ppanggolin/pangenome.h5 -o 7_ppanggolin/ --prot_families all -f
 # Remove stop codons ('*') in place
 sed -i '/^>/! s/\*//g' 7_ppanggolin/all_protein_families.faa
 
