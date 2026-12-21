@@ -677,7 +677,7 @@ zip -r 5_mobsuite.zip 5_mobsuite
 # A plasmid classified on the primary cluster AF922 is the chromosome 2.
 
 ############################################################
-## 5.5) ISEScan (Insertion sequence prediction)
+## 5.9) ISEScan (Insertion sequence prediction)
 # https://github.com/xiezhq/ISEScan
 
 # Create the output directory
@@ -737,7 +737,57 @@ zip -r 5_isescan.zip 5_isescan 5_isescan_results.tsv 5_isescan_families.tsv 5_is
 rm -r 5_isescan
 
 ############################################################
-## 5.9) CRISPRcasFinder local (CRISPR/Cas system prediction)
+## 5.10) IntegronFinder
+
+# Create the output directory
+mkdir -p 5_integronfinder
+
+# Activate Conda environment
+conda activate integron_finder
+# Loop through a list of sample files
+for file in 4_genome_annotation/*/*.fna; do
+    # Extract file name
+    filename=${file##*/}
+    # Extract sample name
+    sample=${filename%%.fna}
+
+    # Inform current sample
+    echo "IntegronFinder is processing sample: ${sample}"
+
+    # Run main software
+    # All replicons are treated as linear, which only misses an integron
+    # spanning the origin of replication of a closed genome
+    integron_finder \
+        --cpu 4 \
+        --local-max \
+        --func-annot \
+        --promoter-attI \
+        --linear \
+        --gbk \
+        --pdf \
+        --outdir "5_integronfinder/${sample}" \
+        "${file}"
+done
+# Deactivate Conda environment
+conda deactivate
+
+# Concatenate results
+out=5_integronfinder.tsv
+: > "$out"
+for f in 5_integronfinder/*/Results_Integron_Finder_*/*.integrons; do
+    # The sample name is the base name of the results file
+    sample=$(basename "$f" .integrons)
+    if [ ! -s "$out" ]; then
+        { printf 'Genome\t'; grep -v '^#' "$f" | head -n 1; } > "$out"
+    fi
+    grep -v '^#' "$f" | tail -n +2 | sed "s/^/${sample}\t/" >> "$out"
+done
+
+# Compress and delete the output directory
+zip -r 5_integronfinder.zip 5_integronfinder 5_integronfinder_*.tsv && rm -r 5_integronfinder
+
+############################################################
+## 5.11) CRISPRcasFinder local (CRISPR/Cas system prediction)
 
 # Create the output directory
 mkdir 5_crisprcasfinder
