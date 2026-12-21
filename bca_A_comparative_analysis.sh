@@ -773,18 +773,18 @@ conda deactivate
 
 # Concatenate results
 out=5_integronfinder.tsv
-: > "$out"
+# Write the header once, taken from the first file that has one, since genomes
+# without integrons produce a file with no header and no data
+header=$(grep -h -m1 '^ID_integron' 5_integronfinder/*/Results_Integron_Finder_*/*.integrons | head -n 1)
+printf 'Genome\t%s\n' "${header}" > "$out"
 for f in 5_integronfinder/*/Results_Integron_Finder_*/*.integrons; do
     # The sample name is the base name of the results file
     sample=$(basename "$f" .integrons)
-    if [ ! -s "$out" ]; then
-        { printf 'Genome\t'; grep -v '^#' "$f" | head -n 1; } > "$out"
-    fi
-    grep -v '^#' "$f" | tail -n +2 | sed "s/^/${sample}\t/" >> "$out"
+    grep -v '^#' "$f" | grep -v '^ID_integron' | sed "s/^/${sample}\t/" >> "$out"
 done
 
 # Compress and delete the output directory
-zip -r 5_integronfinder.zip 5_integronfinder 5_integronfinder_*.tsv && rm -r 5_integronfinder
+zip -r 5_integronfinder.zip 5_integronfinder 5_integronfinder*.tsv && rm -r 5_integronfinder
 
 ############################################################
 ## 5.11) CRISPRcasFinder local (CRISPR/Cas system prediction)
